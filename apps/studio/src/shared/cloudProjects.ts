@@ -237,7 +237,7 @@ export interface CloudProjectOps {
 	requestExport: { args: { ref: string }; result: CloudExport };
 	restore: { args: { ref: string; at: string; name?: string }; result: { ref: string; name: string } };
 	services: { args: { ref: string }; result: CloudServices };
-	setService: { args: { ref: string; service: 'auth' | 'storage' | 'dataApi' | 'push' | 'realtime'; enable: boolean }; result: { note: string | null } };
+	setService: { args: { ref: string; service: 'auth' | 'storage' | 'dataApi' | 'push' | 'realtime'; enable: boolean; confirmOpenTables?: boolean }; result: { note: string | null; openTables?: string } };
 	functions: { args: { ref: string }; result: CloudFunctions };
 	sizeFunction: { args: { ref: string; name: string; memoryMb?: number; concurrency?: number; reset?: boolean }; result: CloudFunctions };
 	setSecret: { args: { ref: string; name: string; value: string }; result: CloudSecretRow[] };

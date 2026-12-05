@@ -183,6 +183,13 @@ export interface RealtimeOptions {
 	/** How long a join, leave or acknowledged send may wait for its reply. */
 	timeoutMs?: number;
 	params?: Record<string, string>;
+	/**
+	 * The token a topic is joined with, when your users sign in to your own system rather than to
+	 * the project: one your backend signed with a key the project registered (`snoutdata keys
+	 * signing`). Asked at every join; null joins with the key. Without it, the signed-in session's
+	 * token is used, or the key.
+	 */
+	accessToken?: () => Promise<string | null> | string | null;
 }
 
 const PROTOCOL = '1.0.0';

@@ -176,6 +176,8 @@
 		"authHint": "Cadastro e entrada para os usuários do seu app, com as chaves do próprio projeto. Seus usuários ficam no schema auth do seu banco de dados.",
 		"dataHint": "REST e GraphQL sobre suas tabelas (PostgREST e pg_graphql), para @snoutdata/client ou qualquer cliente que fale PostgREST.",
 		"dataNotPlan": "A API de dados não está incluída no plano deste projeto.",
+		"openTablesKeepOff": "Deixar desligada",
+		"openTablesAnyway": "Ligar mesmo assim",
 		"google": "Entrada com Google",
 		"included": "Incluído neste plano",
 		"lastError": "Último erro",

@@ -176,6 +176,8 @@
 		"authHint": "Sign-up and sign-in for your app's users, with the project's own keys. Your users live in the auth schema of your database.",
 		"dataHint": "REST and GraphQL over your tables (PostgREST and pg_graphql), for @snoutdata/client or any client that speaks PostgREST.",
 		"dataNotPlan": "The data API is not included in this project's plan.",
+		"openTablesKeepOff": "Keep it off",
+		"openTablesAnyway": "Turn on anyway",
 		"google": "Google sign-in",
 		"included": "Included in this plan",
 		"lastError": "Last error",

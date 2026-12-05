@@ -176,6 +176,8 @@
 		"authHint": "Inscription et connexion pour les utilisateurs de votre application, avec les clés du projet. Vos utilisateurs vivent dans le schéma auth de votre base de données.",
 		"dataHint": "REST et GraphQL sur vos tables (PostgREST et pg_graphql), pour @snoutdata/client ou tout client qui parle PostgREST.",
 		"dataNotPlan": "L'API de données n'est pas incluse dans l'offre de ce projet.",
+		"openTablesKeepOff": "La laisser désactivée",
+		"openTablesAnyway": "L'activer quand même",
 		"google": "Connexion Google",
 		"included": "Inclus dans cette offre",
 		"lastError": "Dernière erreur",

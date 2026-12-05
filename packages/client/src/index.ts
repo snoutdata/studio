@@ -194,14 +194,17 @@ export class SnoutClient<DB = Database, S extends string = 'public'> {
 		this.fn = new FunctionsClient(this.fnUrl, this.transport);
 		this.push = new PushClient(this.pushUrl, this.transport);
 		this.ai = new AiClient(this.aiUrl, this.transport);
-		this.live = new RealtimeClient(this.liveUrl, key, this.transport, () => this.identity.getAccessToken(), options.realtime, vocabulary);
+		// A token of the caller's own (their users live in their own system), or the session's.
+		const ownToken = options.realtime?.accessToken;
+		const liveToken = ownToken ? async () => (await ownToken()) ?? key : () => this.identity.getAccessToken();
+		this.live = new RealtimeClient(this.liveUrl, key, this.transport, liveToken, options.realtime, vocabulary);
 		this.auth = this.identity;
 		this.storage = this.files;
 		this.functions = this.fn;
 		this.realtime = this.live;
 
 		this.identity.onSessionChange((event, session) => {
-			if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') {
+			if (!ownToken && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'SIGNED_OUT' || event === 'USER_UPDATED')) {
 				this.live.setAuth(session?.access_token ?? null);
 			}
 		});

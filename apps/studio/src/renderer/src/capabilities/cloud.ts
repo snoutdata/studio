@@ -277,6 +277,10 @@ export const cloudCapabilities: CapabilityHandler[] = [
 				return found.error;
 			}
 			const outcome = await ctx.api.cloudProject('setService', { ref: found.row.ref, service: product, enable: args.enable });
+			// 17.1: the data API was NOT switched on; the tables it would open are for the person to see.
+			if (outcome.ok && outcome.data.openTables) {
+				return { ok: false, summary: '', error: outcome.data.openTables };
+			}
 			return outcome.ok
 				? { ok: true, summary: outcome.data.note ?? `${product} turned ${args.enable ? 'on' : 'off'} for ${found.row.name}.` }
 				: refused(outcome.message, outcome.refused);

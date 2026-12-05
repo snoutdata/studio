@@ -461,6 +461,8 @@ export function CloudService({ projectRef, service, onState }: { projectRef: str
 	const t = useT();
 	const [said, setSaid] = useState<Said>(null);
 	const [busy, setBusy] = useState(false);
+	// 17.1: what the data API would open, held while the person decides.
+	const [openTables, setOpenTables] = useState<string | null>(null);
 	const { data, loading, reload } = useLoad<CloudServices>(() => run('services', { ref: projectRef }, setSaid));
 	const copy = SERVICE_COPY[service];
 	const state = data?.[service] ?? null;
@@ -475,10 +477,15 @@ export function CloudService({ projectRef, service, onState }: { projectRef: str
 		}
 	}, [loading, data, enabled, onState]);
 
-	async function flip(enable: boolean): Promise<void> {
+	async function flip(enable: boolean, confirmOpenTables = false): Promise<void> {
 		setBusy(true);
+		setOpenTables(null);
 		try {
-			const result = await run('setService', { ref: projectRef, service, enable }, setSaid);
+			const result = await run('setService', { ref: projectRef, service, enable, ...(confirmOpenTables ? { confirmOpenTables: true } : {}) }, setSaid);
+			if (result?.openTables) {
+				setOpenTables(result.openTables);
+				return;
+			}
 			if (result) {
 				setSaid({ ok: true, message: result.note ?? (enable ? t('cloudProjects.svc.turnedOn') : t('cloudProjects.svc.turnedOff')) });
 				await reload();
@@ -502,6 +509,15 @@ export function CloudService({ projectRef, service, onState }: { projectRef: str
 					</label>
 				)}
 				{refusedByPlan && <p className="field-hint">{t('cloudProjects.svc.dataNotPlan')}</p>}
+				{openTables && (
+					<div className="form-status warn">
+						<p>{openTables}</p>
+						<div className="cloud-actions">
+							<button type="button" className="secondary" onClick={() => setOpenTables(null)} disabled={busy}>{t('cloudProjects.svc.openTablesKeepOff')}</button>
+							<button type="button" className="danger" onClick={() => void flip(true, true)} disabled={busy}><Icon name="warning" /> {t('cloudProjects.svc.openTablesAnyway')}</button>
+						</div>
+					</div>
+				)}
 				{enabled && <p className="field-hint">{mono(t('cloudProjects.svc.servedAt', { ref: projectRef, path: copy.path }))}</p>}
 				{service === 'storage' && data?.storage && (
 					<div className="cloud-facts">

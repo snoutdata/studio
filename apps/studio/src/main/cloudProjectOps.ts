@@ -149,7 +149,7 @@ function handlers(api: CloudApi, host: CloudProjectHost): Handlers {
 			return { auth, storage, dataApi, push, realtime, errors };
 		},
 
-		async setService({ ref, service, enable }) {
+		async setService({ ref, service, enable, confirmOpenTables }) {
 			if (service === 'auth') {
 				const answer = await api.request<{ note?: string }>('cloud-project-auth', { ref, action: enable ? 'enable' : 'disable' });
 				return { note: answer.note ?? null };
@@ -162,6 +162,20 @@ function handlers(api: CloudApi, host: CloudProjectHost): Handlers {
 				await api.request('cloud-project-realtime-switch', { ref, enable });
 				// Turning it on is a desire: the host registers the project within about a minute.
 				return { note: t(enable ? 'mainProjects.realtimeStarts' : 'mainProjects.realtimeOff') };
+			}
+			if (service === 'dataApi' && enable) {
+				// 17.1: the control plane lists the tables the data API would open with nothing to
+				// limit their rows, and switches on only once that is confirmed. The list comes back
+				// as an answer, not a failure, so the switch can ask.
+				try {
+					await api.request('cloud-project-data-api', confirmOpenTables ? { ref, enable, confirmOpenTables: true } : { ref, enable });
+				} catch (error) {
+					if (error instanceof CloudRequestError && (error.code === 'open-tables' || error.code === 'open-tables-unchecked')) {
+						return { note: null, openTables: error.message };
+					}
+					throw error;
+				}
+				return { note: null };
 			}
 			await api.request(service === 'storage' ? 'cloud-project-storage' : 'cloud-project-data-api', { ref, enable });
 			return { note: null };

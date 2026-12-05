@@ -176,6 +176,8 @@
 		"authHint": "Registro e inicio de sesión para los usuarios de tu app, con las claves del propio proyecto. Tus usuarios viven en el esquema auth de tu base de datos.",
 		"dataHint": "REST y GraphQL sobre tus tablas (PostgREST y pg_graphql), para @snoutdata/client o cualquier cliente que hable PostgREST.",
 		"dataNotPlan": "La API de datos no está incluida en el plan de este proyecto.",
+		"openTablesKeepOff": "Dejarla apagada",
+		"openTablesAnyway": "Activarla de todos modos",
 		"google": "Inicio de sesión con Google",
 		"included": "Incluido en este plan",
 		"lastError": "Último error",
