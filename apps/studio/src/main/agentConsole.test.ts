@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 
 import {
 	AgentConsole,
+	MCP_ENV_ORIGIN,
 	MCP_ENV_TOKEN,
 	MCP_ENV_URL,
 	Scrollback,
@@ -127,10 +128,19 @@ describe('consoleEnvironment', () => {
 		assert.equal(env[MCP_ENV_TOKEN], 't');
 	});
 
+	test('names the broker origin for the UTCP manual', () => {
+		const env = consoleEnvironment({ PATH: '/usr/bin' }, { platform: 'darwin', mcp: { url: 'http://127.0.0.1:7311/mcp?tools=one', token: 't' } });
+		assert.equal(env[MCP_ENV_ORIGIN], 'http://127.0.0.1:7311');
+		assert.equal(env.PATH, '/usr/bin');
+		const win = consoleEnvironment({ Path: 'C:\\Windows' }, { platform: 'win32', mcp: null });
+		assert.equal(win[MCP_ENV_ORIGIN], undefined, 'no origin when agent access is off');
+	});
+
 	test('omits the MCP pair entirely when agent access is off', () => {
 		const env = consoleEnvironment({}, { platform: 'linux', mcp: null });
 		assert.equal(env[MCP_ENV_URL], undefined);
 		assert.equal(env[MCP_ENV_TOKEN], undefined);
+		assert.equal(env[MCP_ENV_ORIGIN], undefined);
 	});
 
 	test('keeps the Windows variables a process needs to start', () => {

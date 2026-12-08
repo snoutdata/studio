@@ -134,6 +134,23 @@ export function mcpServerConfig(status: Pick<McpStatus, 'url' | 'token'>): Recor
 	return { type: 'http', url: status.url, headers: { Authorization: `Bearer ${status.token}` } };
 }
 
+/**
+ * The one-tool form of the broker: the same server, one tool definition
+ * in place of the whole list, the rest asked for when needed.
+ */
+export function oneToolUrl(url: string): string {
+	return url.includes('?') ? url : `${url}?tools=one`;
+}
+
+/** Where the broker's UTCP manual is, for an agent that reads UTCP. */
+export function utcpManualUrl(url: string): string {
+	try {
+		return `${new URL(url).origin}/utcp`;
+	} catch {
+		return url;
+	}
+}
+
 /** The name our server is registered under in every generated config. */
 export const MCP_SERVER_NAME = 'snoutdata';
 

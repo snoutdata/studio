@@ -28,6 +28,7 @@ import type { PulseSample, PulseStart, PulseSupport } from '../../shared/orbitPu
 import type { DbeaverScriptScan, WorkspaceFile, WorkspaceSearchHit } from '../../shared/workspace';
 import type { UpdateStatus } from '../../shared/update';
 import type { CliSignInAnswer, CliSignInRequest, McpLogEntry, McpStatus } from '../../shared/mcp';
+import type { AgentSkillAnswer, AgentSkillStatus, SkillAgent, SkillScope } from '../../shared/agentSkill';
 import type { ReviewAppCheck, ReviewForge, ReviewForgeAuth, ReviewMethod, ReviewPollResult, ReviewRepoList, ReviewRun, ReviewStarted, ReviewStatus, ReviewTokenCheck } from '../../shared/review';
 import type { MoveKeyPreview, MoveKeysResult, MoveKeysTarget } from '../../shared/moveKeys';
 import type { PsycheMethod } from '../../shared/psycheAdmin';
@@ -493,6 +494,15 @@ export interface SqlApi {
 		onChanged(handler: () => void): () => void;
 		/** The sign-in handoff: may a program on this computer ask to use the signed-in account? */
 		setSignInHandoff(allowed: boolean): Promise<McpStatus>;
+		skill: {
+			status(): Promise<AgentSkillStatus>;
+			pickProject(): Promise<string | null>;
+			install(agent: SkillAgent, scope: SkillScope, project?: string): Promise<AgentSkillAnswer>;
+			remove(dir: string): Promise<AgentSkillAnswer>;
+			read(dir: string): Promise<string | null>;
+			save(dir: string, text: string): Promise<AgentSkillAnswer>;
+			reset(dir: string): Promise<AgentSkillAnswer>;
+		};
 		onSignInRequest(handler: (request: CliSignInRequest) => void): () => void;
 		respondSignIn(requestId: string, answer: CliSignInAnswer): Promise<void>;
 		logs(): Promise<McpLogEntry[]>;

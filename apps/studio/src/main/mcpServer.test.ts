@@ -8,13 +8,14 @@ import { afterEach, beforeEach, describe, test } from 'node:test';
 
 import { request } from 'node:http';
 
-import { BAD_BEARER_LIMIT, LOCKOUT_MS, LocalMcpServer, loopbackPortFree, McpPortInUseError, mcpHostAllowed, nextFreeLoopbackPort, studioProof, toConnectionRefs, type McpServerDeps } from './mcpServer';
+import { BAD_BEARER_LIMIT, LOCKOUT_MS, LocalMcpServer, loopbackPortFree, MAX_MCP_SESSIONS, MCP_SESSION_IDLE_MS, McpPortInUseError, mcpHostAllowed, nextFreeLoopbackPort, studioProof, toConnectionRefs, type McpServerDeps } from './mcpServer';
 import type { ConnectionConfig } from '../shared/connection';
 import type { DatabaseSchema } from '../shared/schema';
 import { mcpProblemNotice, type McpLockout, type McpLogInput } from '../shared/mcp';
 import type { ExecuteQueryResult } from '../shared/protocol';
 import type { ToolAuditRecord } from '../shared/engine';
 import type { CapabilityResult, CapabilitySpec } from '../shared/capabilities';
+import { AgentToolCore } from './agentTools';
 
 const TOKEN = 'test-secret-token';
 
@@ -300,6 +301,75 @@ test('the audit record names the agent from initialize', async () => {
 test('an agent that does not identify itself is still recorded', async () => {
 	await call('list_connections', {});
 	assert.equal(harness.audited[0].client, 'unknown agent');
+});
+
+/* --- Sessions: each client that echoes its Mcp-Session-Id keeps its own name and list. --- */
+
+async function rpcOn(port: number, body: unknown, session?: string): Promise<{ status: number; json: any; session: string | null }> {
+	const headers: Record<string, string> = { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` };
+	if (session) {
+		headers['mcp-session-id'] = session;
+	}
+	const res = await fetch(`http://127.0.0.1:${port}/mcp`, { method: 'POST', headers, body: JSON.stringify(body) });
+	const text = await res.text();
+	return { status: res.status, json: text ? JSON.parse(text) : null, session: res.headers.get('mcp-session-id') };
+}
+
+function initialize(port: number, name: string): Promise<{ status: number; json: any; session: string | null }> {
+	return rpcOn(port, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { clientInfo: { name } } });
+}
+
+const listConnections = { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_connections', arguments: {} } };
+
+test('two agents connected at once each keep their own name on the record', async () => {
+	const audited: Harness['audited'] = [];
+	await withServer({ audit: (record, client) => audited.push({ record, client }) }, async (port) => {
+		const inConsole = await initialize(port, 'claude-code');
+		const desktop = await initialize(port, 'claude-desktop');
+		assert.ok(inConsole.session && desktop.session && inConsole.session !== desktop.session, 'each initialize issues its own session');
+		await rpcOn(port, listConnections, inConsole.session);
+		await rpcOn(port, listConnections, desktop.session);
+		// Before sessions, the second initialize renamed the first agent's calls.
+		assert.deepEqual(audited.map((a) => a.client), ['claude-code', 'claude-desktop']);
+	});
+});
+
+test('an unknown session (Studio restarted) is told to initialize again, which restores its name', async () => {
+	const audited: Harness['audited'] = [];
+	await withServer({ audit: (record, client) => audited.push({ record, client }) }, async (port) => {
+		const stale = await rpcOn(port, listConnections, 'a-session-from-before-the-restart');
+		assert.equal(stale.status, 404);
+		assert.equal(audited.length, 0, 'nothing ran under "unknown agent"');
+		const again = await initialize(port, 'claude-code');
+		await rpcOn(port, listConnections, again.session ?? undefined);
+		assert.deepEqual(audited.map((a) => a.client), ['claude-code']);
+	});
+});
+
+test('a session unused past the idle limit, or pushed out by the cap, is forgotten', async () => {
+	let now = 1_000;
+	await withServer({ clock: () => now }, async (port) => {
+		const idle = await initialize(port, 'idle');
+		now += MCP_SESSION_IDLE_MS + 1;
+		assert.equal((await rpcOn(port, listConnections, idle.session ?? undefined)).status, 404);
+
+		const first = await initialize(port, 'first');
+		for (let i = 0; i < MAX_MCP_SESSIONS; i += 1) {
+			await initialize(port, `agent-${i}`);
+		}
+		assert.equal((await rpcOn(port, listConnections, first.session ?? undefined)).status, 404, 'the oldest went first');
+		const last = await initialize(port, 'last');
+		assert.equal((await rpcOn(port, listConnections, last.session ?? undefined)).status, 200);
+	});
+});
+
+test('a client that sends no session id gets the last initialize, as before sessions', async () => {
+	const audited: Harness['audited'] = [];
+	await withServer({ audit: (record, client) => audited.push({ record, client }) }, async (port) => {
+		await initialize(port, 'codex');
+		await rpcOn(port, listConnections);
+		assert.deepEqual(audited.map((a) => a.client), ['codex']);
+	});
 });
 
 test('a write over MCP is audited as mutating; a refused one is audited as failed', async () => {
@@ -757,5 +827,59 @@ test('a capability named like a built-in tool is not listed twice', async () => 
 		const names: string[] = ((await res.json()) as { result: { tools: { name: string }[] } }).result.tools.map((tool: { name: string }) => tool.name);
 		assert.equal(names.filter((name) => name === 'list_connections').length, 1);
 		assert.ok(names.includes('open_query_tab'));
+	});
+});
+
+describe('the schema tools after a write', () => {
+	function core(): { tools: AgentToolCore; refreshed: string[]; tables: string[]; later(ms: number): void } {
+		const tables = ['orders'];
+		const refreshed: string[] = [];
+		// The cache is what the last read saw: a table made since shows only after a refresh.
+		let cached = [...tables];
+		let now = 0;
+		const tools = new AgentToolCore({
+			...makeDeps([], [], []),
+			clock: () => now,
+			resolveSchema: async () => ({ ...schema(), tables: cached.map((name) => ({ ...schema().tables[0], name })) }),
+			refreshSchema: async (id) => { refreshed.push(id); cached = [...tables]; },
+			execute: async (_id, sql) => {
+				const made = /^(?:create table |select make_table\(')(\w+)/i.exec(sql);
+				if (made) {
+					tables.push(made[1]);
+				}
+				return { ok: true, result: { fields: [], rows: [], rowCount: 0, durationMs: 1 } };
+			},
+		});
+		return { tools, refreshed, tables, later: (ms) => { now += ms; } };
+	}
+	const caller = { transport: 'api' as const, clientName: 'test', catalogue: [] };
+
+	test('a table the agent just made is listed and described, with one read of the schema', async () => {
+		const { tools, refreshed } = core();
+		await tools.call('run_query', { connection: 'writable', sql: 'create table notes (id int)' }, caller);
+		assert.match((await tools.call('list_tables', { connection: 'writable' }, caller)).text, /notes/);
+		assert.equal((await tools.call('describe_table', { connection: 'writable', table: 'notes' }, caller)).isError, undefined);
+		assert.deepEqual(refreshed, ['c3']);
+		// With writes allowed, a statement the check reads as a read may still make a table.
+		await tools.call('run_query', { connection: 'writable', sql: "select make_table('audit')" }, caller);
+		assert.match((await tools.call('search_columns', { connection: 'writable', term: 'audit' }, caller)).text, /audit/);
+		assert.deepEqual(refreshed, ['c3', 'c3']);
+		// On a read-only connection the database refuses writes: the cache stands.
+		await tools.call('run_query', { connection: 'prod', sql: 'select 1' }, caller);
+		await tools.call('list_tables', { connection: 'prod' }, caller);
+		assert.deepEqual(refreshed, ['c3', 'c3']);
+	});
+
+	test('a table made outside the agent is found by reading the schema once more, not once per guess', async () => {
+		const { tools, refreshed, tables, later } = core();
+		tables.push('made_in_the_editor');
+		assert.equal((await tools.call('describe_table', { connection: 'writable', table: 'made_in_the_editor' }, caller)).isError, undefined);
+		assert.deepEqual(refreshed, ['c3']);
+		assert.match((await tools.call('describe_table', { connection: 'writable', table: 'nowhere' }, caller)).text, /No table named "nowhere"/);
+		assert.equal((await tools.call('describe_table', { connection: 'writable', table: '' }, caller)).isError, true);
+		assert.deepEqual(refreshed, ['c3']);
+		later(30_000);
+		await tools.call('describe_table', { connection: 'writable', table: 'nowhere' }, caller);
+		assert.deepEqual(refreshed, ['c3', 'c3']);
 	});
 });

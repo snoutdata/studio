@@ -6,7 +6,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { DB_CLIENT_COMMANDS, agentHouseRules, dbClientDenyRules } from './agentHouseRules';
+import { DB_CLIENT_COMMANDS, HOUSE_RULE_DB_TOOLS, ONE_TOOL_NAME, agentHouseRules, dbClientDenyRules } from './agentHouseRules';
 
 const RULES = agentHouseRules({ serverName: 'snoutdata', canDraw: true });
 
@@ -87,5 +87,17 @@ describe('dbClientDenyRules', () => {
 
 	test('lists no command twice, so the generated deny list is exactly as long as it looks', () => {
 		assert.equal(new Set(DB_CLIENT_COMMANDS).size, DB_CLIENT_COMMANDS.length);
+	});
+
+	test('the one-tool form names no tool the agent cannot see: every tool goes through the one', () => {
+		const one = agentHouseRules({ serverName: 'snoutdata', canDraw: true, form: 'one' });
+		assert.ok(one.includes(ONE_TOOL_NAME));
+		for (const tool of [...HOUSE_RULE_DB_TOOLS, 'show_in_app', 'list_app_actions']) {
+			assert.ok(one.includes(`"${tool}"`), `the one-tool rules never mention ${tool}`);
+			// Every mention is a quoted value for {"tool": ...}, never a bare tool name to call.
+			assert.doesNotMatch(one, new RegExp(`(^|[^"\\w])${tool}([^"\\w]|$)`), `${tool} is named as a tool of its own`);
+		}
+		// And the full form is unchanged by the option's existence.
+		assert.equal(agentHouseRules({ serverName: 'snoutdata', canDraw: true, form: 'full' }), RULES);
 	});
 });

@@ -70,6 +70,8 @@ import { LocalMcpServer, McpPortInUseError, nextFreeLoopbackPort, loopbackPortFr
 import { AgentConsole } from './agentConsole';
 import { AgentConsoleStore } from './agentConsoleStore';
 import { rewriteAgentMcpConfig, writeAgentConfig } from './agentMcpConfig';
+import { hasSkillInstalls, installSkill, readInstalledSkill, refreshSkillFiles, removeSkill, resetInstalledSkill, saveInstalledSkill, skillStatus } from './agentSkill';
+import { SKILL_AGENTS, SkillError, type AgentSkillAnswer, type SkillAgent, type SkillScope } from '../shared/agentSkill';
 import { resolveUserPath } from './loginPath';
 import { AGENTS, AGENT_ACTION_TIMEOUT_MS, agentImagePasteKey, isAgentKind, type AgentActionRequest, type AgentApproval, type AgentConsoleSize, type AgentImagePaste } from '../shared/agentConsole';
 import { AiSettingsStore } from './aiSettingsStore';
@@ -565,6 +567,7 @@ const mcpServer = new LocalMcpServer({
 		(id) => mcpStore.isWriteAllowed(id),
 	),
 	resolveSchema: async (id) => { await ensureConnected(id); return connections.getSchema(id); },
+	refreshSchema: async (id) => { await ensureConnected(id); await connections.refresh(id); },
 	// recordHistory=false: an agent's queries go to the MCP log, never the user's query history.
 	execute: async (id, sql, options) => { await ensureConnected(id); return options?.readOnly ? connections.executeRead(id, sql, false) : connections.execute(id, sql, false); },
 	log: (entry) => mcpLogStore.record(entry),
@@ -625,6 +628,20 @@ function rewriteAgentConfigFile(): void {
 	} catch (err) {
 		console.error(`[mcp] could not rewrite the agent config: ${err instanceof Error ? err.message : String(err)}`);
 	}
+	refreshAgentSkill();
+}
+
+/** The installed skills read the broker's address and token from userData/agent-skill (agentSkill.ts):
+ *  kept current on start, on a new token and on a moved port, and only once something is installed. */
+function refreshAgentSkill(force = false): void {
+	const userData = app.getPath('userData');
+	try {
+		if (force || hasSkillInstalls(userData)) {
+			refreshSkillFiles({ userDataDir: userData }, `http://127.0.0.1:${mcpStore.port()}`, mcpStore.token());
+		}
+	} catch (err) {
+		console.error(`[mcp] could not refresh the agent skill: ${err instanceof Error ? err.message : String(err)}`);
+	}
 }
 
 /** The configured port was taken when the broker last tried to start (null: it was not). */
@@ -656,7 +673,9 @@ function agentMcpEndpoint(): { url: string; token: string } | null {
 	if (!mcpStore.isEnabled() || !mcpServer.running()) {
 		return null;
 	}
-	return { url: `http://127.0.0.1:${mcpStore.port()}/mcp`, token: mcpStore.token() };
+	// The console's agents get the one-tool form: one tool definition in every request rather than
+	// the whole list. Outside clients keep the full /mcp.
+	return { url: `http://127.0.0.1:${mcpStore.port()}/mcp?tools=one`, token: mcpStore.token() };
 }
 
 /** The agents' door to a project's AI gateway; made with the project doors, started on first use. */
@@ -810,6 +829,7 @@ async function startMcpIfEnabled(): Promise<void> {
 	try {
 		await mcpServer.start(port);
 		mcpPortTaken = null;
+		refreshAgentSkill();
 	} catch (err) {
 		if (err instanceof McpPortInUseError) {
 			// Not moved: the clients keep dialling this port with the token. The person is told and
@@ -3659,6 +3679,54 @@ function registerIpc(): void {
 		mcpStore.setSignInHandoff(allowed);
 		return mcpStatus();
 	});
+	// Settings, Agent access, Skill: the snout-plugin agent skill for an agent the user runs themselves
+	// (agentSkill.ts). A project folder must come from the picker below, never from the renderer.
+	const skillEnv = (): { userDataDir: string } => ({ userDataDir: app.getPath('userData') });
+	const pickedSkillProjects = new Set<string>();
+	const skillAnswer = (fn: () => void): AgentSkillAnswer => {
+		let error: AgentSkillAnswer['error'];
+		try {
+			fn();
+		} catch (err) {
+			error = err instanceof SkillError ? { code: err.code, detail: err.message } : { code: 'failed', detail: err instanceof Error ? err.message : String(err) };
+		}
+		return { status: skillStatus(skillEnv()), error };
+	};
+	ipcMain.handle('agentSkill:status', () => {
+		refreshAgentSkill(true);
+		return skillStatus(skillEnv());
+	});
+	ipcMain.handle('agentSkill:pickProject', async (event) => {
+		const win = BrowserWindow.fromWebContents(event.sender);
+		const options: Electron.OpenDialogOptions = { properties: ['openDirectory', 'createDirectory'] };
+		const picked = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
+		const folder = picked.canceled ? null : picked.filePaths[0] ?? null;
+		if (folder) {
+			pickedSkillProjects.add(folder);
+		}
+		return folder;
+	});
+	ipcMain.handle('agentSkill:install', (_event, agent: SkillAgent, scope: SkillScope, project?: string) => skillAnswer(() => {
+		if (!SKILL_AGENTS.includes(agent) || (scope !== 'global' && scope !== 'project')) {
+			throw new SkillError('failed', 'unknown agent or place');
+		}
+		if (scope === 'project' && (!project || !pickedSkillProjects.has(project))) {
+			throw new SkillError('pickAgain', 'folder not picked here');
+		}
+		refreshAgentSkill(true);
+		installSkill(skillEnv(), agent, scope, scope === 'project' ? project : undefined);
+	}));
+	ipcMain.handle('agentSkill:remove', (_event, dir: string) => skillAnswer(() => removeSkill(skillEnv(), String(dir))));
+	// Show and edit one installed SKILL.md: only a folder on the app's record (agentSkill.ts).
+	ipcMain.handle('agentSkill:read', (_event, dir: string) => {
+		try {
+			return readInstalledSkill(skillEnv(), String(dir));
+		} catch {
+			return null;
+		}
+	});
+	ipcMain.handle('agentSkill:save', (_event, dir: string, text: string) => skillAnswer(() => saveInstalledSkill(skillEnv(), String(dir), String(text))));
+	ipcMain.handle('agentSkill:reset', (_event, dir: string) => skillAnswer(() => resetInstalledSkill(skillEnv(), String(dir))));
 	// The Agent log: queries external agents ran over MCP (separate from the user's query history).
 	// The Agent Console. Terminal traffic is high-frequency and
 	// fire-and-forget, so write/resize are `on` (send) rather than `handle` (invoke); everything

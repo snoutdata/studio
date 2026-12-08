@@ -5947,6 +5947,60 @@ body.col-resizing {
 	flex-wrap: wrap;
 }
 
+/* Settings, Agent access, Skill: where the snout-plugin agent skill is installed, one row each. */
+.agent-skill-installs {
+	list-style: none;
+	margin: 4px 0 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.agent-skill-installs li {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 8px 10px;
+	background: var(--bg-card);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+}
+
+.agent-skill-install-text {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	flex: 1;
+	min-width: 0;
+}
+
+.agent-skill-path {
+	font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+	font-size: 12px;
+	color: var(--fg-dim);
+	word-break: break-all;
+	user-select: text;
+}
+
+.agent-skill-error {
+	color: var(--error);
+}
+
+.agent-skill-preview {
+	max-height: 320px;
+}
+
+.agent-skill-editor {
+	margin-top: 10px;
+}
+
+.agent-skill-editor textarea {
+	font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+	font-size: 12px;
+	resize: vertical;
+}
+
 .mcp-snippet {
 	margin: 4px 0;
 	padding: 8px 10px;

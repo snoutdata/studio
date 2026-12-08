@@ -17,12 +17,13 @@
 
 /**
  * Where a mediated action came from. This matters more than it looks: `mcp` is an EXTERNAL
- * agent driving the user's databases with the least human supervision of any path, so being
+ * agent driving the user's databases with the least human supervision of any path (`api` is the
+ * same agent through the UTCP/HTTP door), so being
  * able to filter the log down to it is the point of tagging at all. `review` is Snoutbot's
  * optional prose pass over a finished pull-request review, which runs on a poller with nobody
  * watching and spends the user's own AI allowance.
  */
-export type ActionOrigin = 'chat' | 'mcp' | 'flow' | 'review';
+export type ActionOrigin = 'chat' | 'mcp' | 'api' | 'flow' | 'review';
 
 /** One tool or capability invocation, as the audit records it. */
 export interface ToolAuditRecord {

@@ -1533,7 +1533,7 @@ export class AiService {
 		if (!this.recordingEnabled('action')) {
 			return;
 		}
-		this.audit.recordAction(record, 'mcp', client);
+		this.audit.recordAction(record, record.origin === 'api' ? 'api' : 'mcp', client);
 	}
 
 	/**

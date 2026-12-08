@@ -11,6 +11,7 @@ import { dbClientDenyRules } from '../shared/agentHouseRules';
 import { MCP_ENV_TOKEN } from './agentConsole';
 import type { AgentKind } from '../shared/agentConsole';
 import { writePrivateFile } from './privateFile';
+import { ONE_TOOL_NAME } from '../shared/agentHouseRules';
 
 /*
  * The zero-setup handoff: the console hands the agent a config file naming the app's own local MCP
@@ -70,7 +71,12 @@ export function settingsFile(userDataDir: string, opts: AgentConfigOptions = {})
 		`Edit(${dir}/**)`,
 		...(opts.routeDatabaseThroughApp === false ? [] : dbClientDenyRules()),
 	];
-	const settings = { permissions: { deny } };
+	// The one-tool MCP runs without the agent's own prompt: what it can do is gated in the app, call
+	// by call, by the approval card (2026-12-05). Nothing in Bash is allowed: a rule letting a
+	// curl to the app through unasked cannot stop the same command from naming a second URL, so the
+	// console has no skill and no curl rule (2026-12-06).
+	const allow = opts.routeDatabaseThroughApp === false ? [] : [`mcp__${MCP_SERVER_NAME}__${ONE_TOOL_NAME}`];
+	const settings = { permissions: { ...(allow.length ? { allow } : {}), deny } };
 	return `${JSON.stringify(settings, null, 2)}\n`;
 }
 
@@ -152,7 +158,11 @@ export function launchArgs(kind: AgentKind, paths: { mcp: string; settings: stri
 		return args;
 	}
 	if (kind === 'codex' && endpoint) {
-		const server = `{url="${endpoint.url}",bearer_token_env_var="${MCP_ENV_TOKEN}"}`;
+		// Integrated, Codex calls our tool without its own prompt, as Claude Code does through its
+		// allow rule: the app's approval card is the gate (2026-12-05). Verified against
+		// codex-cli 0.167.0, where `codex exec` otherwise refuses every MCP call outright.
+		const approve = integrated ? ',default_tools_approval_mode="approve"' : '';
+		const server = `{url="${endpoint.url}",bearer_token_env_var="${MCP_ENV_TOKEN}"${approve}}`;
 		return integrated
 			? ['-c', `mcp_servers={${MCP_SERVER_NAME}=${server}}`]
 			: ['-c', `mcp_servers.${MCP_SERVER_NAME}=${server}`];

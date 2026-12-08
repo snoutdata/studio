@@ -36,6 +36,7 @@ import type { DbeaverScriptScan, WorkspaceFile, WorkspaceSearchHit } from '../sh
 import type { UpdateStatus } from '../shared/update';
 import type { MinimumVersionState } from '../shared/minimumVersion';
 import type { CliSignInAnswer, CliSignInRequest, McpLogEntry, McpStatus } from '../shared/mcp';
+import type { AgentSkillAnswer, AgentSkillStatus, SkillAgent, SkillScope } from '../shared/agentSkill';
 import type { ReviewAppCheck, ReviewForge, ReviewForgeAuth, ReviewMethod, ReviewPollResult, ReviewRepoList, ReviewRun, ReviewStarted, ReviewStatus, ReviewTokenCheck } from '../shared/review';
 import type { ProxyFormValues, ProxyStatus, ProxyTestResult } from '../shared/proxy';
 import type { ResolvedKeybinding } from '../shared/keybindings';
@@ -838,6 +839,18 @@ const sqlApi = {
 		/** May a program on this computer ask to use the signed-in account (the sign-in handoff)?
 		 *  On by default and inert until something asks; off refuses it outright. */
 		setSignInHandoff: (allowed: boolean): Promise<McpStatus> => ipcRenderer.invoke('mcp:setSignInHandoff', allowed),
+		/** The snout-plugin agent skill for an agent the user runs themselves: installs and the Copy texts. */
+		skill: {
+			status: (): Promise<AgentSkillStatus> => ipcRenderer.invoke('agentSkill:status'),
+			/** A native folder picker; only a folder picked here can take a project install. */
+			pickProject: (): Promise<string | null> => ipcRenderer.invoke('agentSkill:pickProject'),
+			install: (agent: SkillAgent, scope: SkillScope, project?: string): Promise<AgentSkillAnswer> => ipcRenderer.invoke('agentSkill:install', agent, scope, project),
+			remove: (dir: string): Promise<AgentSkillAnswer> => ipcRenderer.invoke('agentSkill:remove', dir),
+			/** One installed SKILL.md, to show and edit; null when that folder is not one of ours. */
+			read: (dir: string): Promise<string | null> => ipcRenderer.invoke('agentSkill:read', dir),
+			save: (dir: string, text: string): Promise<AgentSkillAnswer> => ipcRenderer.invoke('agentSkill:save', dir, text),
+			reset: (dir: string): Promise<AgentSkillAnswer> => ipcRenderer.invoke('agentSkill:reset', dir),
+		},
 		/** Something on this computer is asking to use the signed-in account; the user answers.
 		 *  What a yes produces is a NEW revocable token, never the app's session. */
 		onSignInRequest: (handler: (request: CliSignInRequest) => void): (() => void) => {

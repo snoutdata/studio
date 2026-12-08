@@ -28,6 +28,8 @@ export const PRIVATE_USER_DATA_FILES = [
 	'auth.json',
 	join('agent-console', 'mcp.json'),
 	join('agent-console', 'settings.json'),
+	join('agent-console', 'api-header'),
+	join('agent-skill', 'api-header'),
 ];
 
 /**

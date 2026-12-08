@@ -492,9 +492,9 @@ export interface AiModelOption {
 export type AiAuditKind = 'chat' | 'completion' | 'edit' | 'action';
 
 /** Who served an audited interaction. Usually one of our model providers, but an action can also
- *  come from `mcp` — an external agent driving the app's own tools, with no model of ours in the
+ *  come from `mcp` or `api` — an external agent driving the app's own tools (by MCP, or the UTCP/HTTP API), with no model of ours in the
  *  loop at all. The audit log is one trail across both, so this widens rather than forking it. */
-export type AiAuditSource = AiProviderId | 'mcp';
+export type AiAuditSource = AiProviderId | 'mcp' | 'api';
 
 /**
  * One recorded round-trip with a language model for the audit log — chat, inline
@@ -536,7 +536,7 @@ export interface AiAuditEntry {
 		 *  Data Flow's consent-gated extraction stage, which runs with nobody watching at all;
 		 *  `review` is Snoutbot's optional prose pass over a finished pull-request review, which
 		 *  runs on a poller with nobody watching either. */
-		origin: 'chat' | 'mcp' | 'flow' | 'review';
+		origin: 'chat' | 'mcp' | 'api' | 'flow' | 'review';
 		mutates: boolean;
 		durationMs: number;
 	};

@@ -15,13 +15,14 @@ import { formatShortcut } from '../shortcuts';
 import { conflictingIds, eventToCombo, normalizeCombo, reservedHint, KEYBINDINGS, type ResolvedKeybinding } from '../../../shared/keybindings';
 import { useConfirm } from './ConfirmDialog';
 import { AccountSection } from './AccountSection';
+import { AgentSkillTab } from './AgentSkillTab';
 import type { ConnectionConfig } from '../../../shared/connection';
 import { GLOBAL_CONNECTION, type KnowledgeNote, type KnowledgeScope } from '../../../shared/knowledge';
 import { BYOK_PROVIDER_DEFAULTS, DEFAULT_AI_SETTINGS } from '../../../shared/ai';
 import { DATA_ACCESS_LEVELS, dataAccessText, effectiveDataAccess, type DataAccessLevel } from '../../../shared/engine';
 import type { AiAuditEntry, AiAuditKind, AiBudgetStatus, AiProviderId, AiProviderStatus, AiSettings, AiSettingsFormValues, ByokProviderId, InlineCompletionMode } from '../../../shared/ai';
 import type { AuthProviderId, AuthState, Entitlements } from '../../../shared/auth';
-import { MCP_SERVER_NAME, mcpConfigSnippet, mcpProblemNotice, type McpProblem, type McpStatus } from '../../../shared/mcp';
+import { MCP_SERVER_NAME, mcpConfigSnippet, mcpProblemNotice, oneToolUrl, utcpManualUrl, type McpProblem, type McpStatus } from '../../../shared/mcp';
 import { agentHouseRules } from '../../../shared/agentHouseRules';
 import { AGENT_KINDS, agentDescriptor, type AgentConsoleConfig, type AgentConsoleStatus } from '../../../shared/agentConsole';
 import { DEFAULT_PROXY_CONFIG, type ProxyConfig, type ProxyMode, type ProxyStatus, type ProxyTestResult } from '../../../shared/proxy';
@@ -221,6 +222,7 @@ const SETTING_INDEX: SettingEntry[] = [
 
 	{ tab: 'agent', labelKey: 'settingsAgent.allowAccess', keywords: 'mcp claude code local server' },
 	{ tab: 'agent', labelKey: 'settingsAgent.letProgramUse', keywords: 'cli snoutdata sign in token handoff terminal command line' },
+	{ tab: 'agent', labelKey: 'settingsAgent.skillLegend', keywords: 'skill snout-plugin claude code codex opencode install prompt instructions utcp' },
 	{ tab: 'agent', labelKey: 'settingsAgent.connectionsLegend', keywords: 'mcp expose allowlist' },
 	{ tab: 'agent', labelKey: 'settingsAgent.allowWrites', keywords: 'mcp insert update delete ddl' },
 	{ tab: 'agent', labelKey: 'settingsAgent.letChangeApp', keywords: 'capabilities app actions mutating approve open tab setting' },
@@ -1286,6 +1288,7 @@ const AGENT_TABS = [
 	{ id: 'agents', labelKey: 'settingsAgent.tabs.agents' },
 	{ id: 'actions', labelKey: 'settingsAgent.tabs.actions' },
 	{ id: 'connect', labelKey: 'settingsAgent.tabs.connect' },
+	{ id: 'skill', labelKey: 'settingsAgent.tabs.skill' },
 ] as const;
 
 type AgentTab = typeof AGENT_TABS[number]['id'];
@@ -1299,6 +1302,7 @@ const AGENT_TAB_FOR_SETTING: Record<string, AgentTab> = {
 	'settingsAgent.agentsLegend': 'agents',
 	'settingsAgent.letChangeApp': 'actions',
 	'settingsAgent.letProgramUse': 'connect',
+	'settingsAgent.skillLegend': 'skill',
 };
 
 /** Agent access (MCP): let an external agent (e.g. Claude Code) query the user's databases
@@ -1641,6 +1645,8 @@ function AgentAccessSection({ reveal }: { reveal?: { label: string; labelKey?: s
 	const [mutating, setMutating] = useState<GrantableCapability[]>([]);
 	const [copiedKey, setCopiedKey] = useState<string | null>(null);
 	const [client, setClient] = useState<string>(MCP_CLIENT_PRESETS[0].id);
+	// The one-tool form: the same server, one tool in place of the list.
+	const [oneTool, setOneTool] = useState(false);
 	const [agentTab, setAgentTab] = useState<AgentTab>('databases');
 	const [confirm, confirmDialog] = useConfirm();
 
@@ -1707,7 +1713,8 @@ function AgentAccessSection({ reveal }: { reveal?: { label: string; labelKey?: s
 	const exposed = status.connections.filter((c) => c.allowed).length;
 	const anyWrites = status.connections.some((c) => c.allowed && c.writes);
 	const clientPreset = MCP_CLIENT_PRESETS.find((p) => p.id === client) ?? MCP_CLIENT_PRESETS[0];
-	const clientText = clientPreset.build(status);
+	const shown = status && oneTool ? { ...status, url: oneToolUrl(status.url) } : status;
+	const clientText = clientPreset.build(shown);
 
 	return (
 		<>
@@ -1923,12 +1930,15 @@ function AgentAccessSection({ reveal }: { reveal?: { label: string; labelKey?: s
 					<fieldset>
 						<legend>{t('settingsAgent.connectLegend')}</legend>
 						<div className="muted small">{rich(t('settingsAgent.connectHelp'))}</div>
-						<pre className="mcp-snippet">{mcpConfigSnippet(status)}</pre>
+						<label className="check"><input type="checkbox" checked={oneTool} onChange={(e) => setOneTool(e.target.checked)} /> {t('settingsAgent.oneToolLabel')}</label>
+						<p className="field-hint">{t('settingsAgent.oneToolHint')}</p>
+						<pre className="mcp-snippet">{mcpConfigSnippet(shown)}</pre>
 						<div className="modal-actions">
-							<button type="button" className="secondary" onClick={() => void copy(mcpConfigSnippet(status), 'json')}><Icon name="copy" /> {copiedKey === 'json' ? t('settings.common.copied') : t('settingsAgent.copyConfig')}</button>
+							<button type="button" className="secondary" onClick={() => void copy(mcpConfigSnippet(shown), 'json')}><Icon name="copy" /> {copiedKey === 'json' ? t('settings.common.copied') : t('settingsAgent.copyConfig')}</button>
 							<span className="spacer" />
 							<button type="button" className="secondary" disabled={busy} title={t('settingsAgent.regenerateHint')} onClick={() => void regenerate()}><Icon name="refresh" /> {t('settingsAgent.regenerateToken')}</button>
 						</div>
+						<p className="field-hint">{t('settingsAgent.utcpHint', { url: utcpManualUrl(status.url) })}</p>
 						</fieldset>
 						<fieldset>
 							<legend>{t('settingsAgent.commandLegend')}</legend>
@@ -1966,6 +1976,8 @@ function AgentAccessSection({ reveal }: { reveal?: { label: string; labelKey?: s
 					</fieldset>
 					</>
 					)}
+
+					{agentTab === 'skill' && <AgentSkillTab />}
 				</>
 			)}
 			{confirmDialog}

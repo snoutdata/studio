@@ -5,12 +5,12 @@
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { configPaths, launchArgs, mcpConfigFile, rewriteAgentMcpConfig, settingsFile, writeAgentConfig } from './agentMcpConfig';
-import { DB_CLIENT_COMMANDS } from '../shared/agentHouseRules';
+import { DB_CLIENT_COMMANDS, ONE_TOOL_NAME } from '../shared/agentHouseRules';
 
 const ENDPOINT = { url: 'http://127.0.0.1:7311/mcp', token: 'a-local-capability-token' };
 
@@ -139,6 +139,8 @@ describe('writeAgentConfig', () => {
 			assert.equal(args[0], '-c');
 			assert.match(args[1], /^mcp_servers=\{snoutdata=\{/);
 			assert.ok(args[1].includes(`url="${ENDPOINT.url}"`));
+			// Our tool runs without Codex's own prompt; the app's card is the gate.
+			assert.ok(args[1].includes('default_tools_approval_mode="approve"'));
 			assert.equal(args.length, 2);
 			// The TOKEN is read from the environment the console already sets, so no secret is ever on
 			// a command line, where every `ps` on the machine would see it.
@@ -155,6 +157,7 @@ describe('writeAgentConfig', () => {
 			// wanted their setup, so ours goes alongside rather than instead.
 			assert.deepEqual(args.slice(0, 1), ['-c']);
 			assert.match(args[1], /^mcp_servers\.snoutdata=\{/);
+			assert.ok(!args[1].includes('default_tools_approval_mode'));
 		});
 	});
 
@@ -184,5 +187,23 @@ describe('rewriteAgentMcpConfig', () => {
 			assert.equal(rewriteAgentMcpConfig(dir, null), false);
 			assert.equal(readFileSync(configPaths(dir).mcp, 'utf8'), mcpConfigFile(ENDPOINT));
 		});
+	});
+});
+
+describe('the console has the one-tool MCP and no skill', () => {
+	test('only the one tool runs without the agent\'s own prompt; nothing in Bash is allowed', () => {
+		withDir((dir) => {
+			const args = writeAgentConfig('claude', dir, ENDPOINT);
+			assert.ok(!args.includes('--plugin-dir'));
+			const parsed = JSON.parse(readFileSync(configPaths(dir).settings, 'utf8')) as { permissions: { allow: string[] } };
+			assert.deepEqual(parsed.permissions.allow, [`mcp__snoutdata__${ONE_TOOL_NAME}`]);
+			// Only the two config files: no plugin, no header file.
+			assert.deepEqual(readdirSync(configPaths(dir).dir).sort(), ['mcp.json', 'settings.json']);
+		});
+	});
+
+	test('a launch "as it comes" gets no allow rule', () => {
+		const parsed = JSON.parse(settingsFile('/data', { routeDatabaseThroughApp: false })) as { permissions: { allow?: string[] } };
+		assert.equal(parsed.permissions.allow, undefined);
 	});
 });

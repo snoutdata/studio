@@ -132,6 +132,9 @@ const POSIX_ENV = ['SHELL', 'USER', 'LOGNAME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME
  *  and gate the LOCAL MCP endpoint, which itself hands out capabilities and never secrets. */
 export const MCP_ENV_URL = 'SNOUTDATA_MCP_URL';
 export const MCP_ENV_TOKEN = 'SNOUTDATA_MCP_TOKEN';
+/** The broker's origin (`http://127.0.0.1:<port>`), the base of the UTCP manual's calls. Not a
+ *  credential: the address the URL above already names, without its path (review F8). */
+export const MCP_ENV_ORIGIN = 'SNOUTDATA_ORIGIN';
 
 export interface ConsoleEnvOptions {
 	platform: NodeJS.Platform;
@@ -160,9 +163,22 @@ export function consoleEnvironment(parent: NodeJS.ProcessEnv, options: ConsoleEn
 	if (options.mcp) {
 		env[MCP_ENV_URL] = options.mcp.url;
 		env[MCP_ENV_TOKEN] = options.mcp.token;
+		const origin = originOf(options.mcp.url);
+		if (origin) {
+			env[MCP_ENV_ORIGIN] = origin;
+		}
 	}
 	Object.assign(env, options.ai);
 	return env;
+}
+
+/** The scheme, host and port of `url`, or undefined when it is not a URL. */
+function originOf(url: string): string | undefined {
+	try {
+		return new URL(url).origin;
+	} catch {
+		return undefined;
+	}
 }
 
 // --- finding and launching the binary --------------------------------------------------------
