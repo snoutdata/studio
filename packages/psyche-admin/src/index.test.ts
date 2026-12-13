@@ -5,7 +5,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { PsycheAdmin, PsycheError, directTransport, dollars, errorFrom, matchUpstream, modelInput, modelPath, queryString, type Model, type Transport } from './index.ts'
+import { PsycheAdmin, PsycheError, directTransport, dollars, embedColumnSql, errorFrom, matchUpstream, modelInput, modelPath, queryString, relationLiteral, unembedColumnSql, type Model, type Transport } from './index.ts'
 
 function recording(answer: unknown = { data: [] }): { calls: Array<[string, string, unknown]>; send: Transport } {
 	const calls: Array<[string, string, unknown]> = []
@@ -123,4 +123,39 @@ test('a provider\'s own models: a saved one by name, an unsaved one by POST; a p
 	assert.deepEqual(matchUpstream(models, 'gpt luna').map((m) => m.id), ['us.openai.gpt-5.6-luna'])
 	assert.deepEqual(matchUpstream(models, '').length, 3)
 	assert.deepEqual(matchUpstream(models, 'GPT', 1).map((m) => m.id), ['us.openai.gpt-5.6-luna'])
+})
+
+test('automatic embedding columns are read, paused and retried by id', async () => {
+	const { calls, send } = recording({ data: [] })
+	const admin = new PsycheAdmin(send)
+	await admin.embeddings()
+	await admin.setEmbeddingEnabled(3, false)
+	await admin.retryEmbedding(3)
+	await admin.embeddingFailures(3)
+	assert.deepEqual(
+		calls.map(([method, path]) => `${method} ${path}`),
+		['GET admin/embeddings', 'PATCH admin/embeddings/3', 'POST admin/embeddings/3/retry', 'GET admin/embeddings/3/failures']
+	)
+	assert.deepEqual(calls[1][2], { enabled: false })
+})
+
+test('the set-up statement quotes every name and leaves out what was not chosen', () => {
+	const relation = relationLiteral('public', "Chat's \"QA\"")
+	assert.equal(relation, `'"public"."Chat''s ""QA"""'`)
+	assert.equal(
+		embedColumnSql({ relation, source: 'phrasing', target: 'embedding', model: "snoutdata/it's" }),
+		`select psyche.embed_column(\n\t${relation},\n\t'phrasing',\n\t'embedding',\n\tmodel => 'snoutdata/it''s'\n);`
+	)
+	const full = embedColumnSql({
+		relation,
+		source: 'phrasing',
+		target: 'embedding',
+		model: 'cohere',
+		input_type: 'search_document',
+		dimensions: 1024,
+		model_column: 'embedding_model',
+		reembed: true
+	})
+	assert.match(full, /input_type => 'search_document',\n\tdimensions => 1024,\n\tmodel_column => 'embedding_model',\n\treembed => true\n\);$/)
+	assert.equal(unembedColumnSql(relation, 'embedding'), `select psyche.unembed_column(${relation}, 'embedding');`)
 })

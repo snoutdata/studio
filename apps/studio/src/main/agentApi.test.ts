@@ -161,7 +161,8 @@ test('every door leaves the same audit record, apart from its origin and its cal
 	try {
 		await throughEveryDoor(h, 'list_tables', { connection: 'Local dev' });
 		const [mcp, one, api] = h.audited;
-		const strip = (r: ToolAuditRecord): Partial<ToolAuditRecord> => ({ ...r, origin: undefined, callId: undefined });
+		// The duration is the clock's, so a millisecond's tick can tell two doors apart.
+		const strip = (r: ToolAuditRecord): Partial<ToolAuditRecord> => ({ ...r, origin: undefined, callId: undefined, durationMs: undefined });
 		assert.deepEqual(strip(one.record), strip(mcp.record));
 		assert.deepEqual(strip(api.record), strip(mcp.record));
 		assert.equal(mcp.record.origin, 'mcp');

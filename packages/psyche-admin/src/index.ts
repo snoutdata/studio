@@ -499,6 +499,99 @@ export interface Requests {
 	next_before: number | null
 }
 
+/**
+ * An automatic embedding column (Psyche's migration 16): Psyche keeps `target` filled with `model`'s
+ * embedding of `source`. Vectors of two models never compare, so `upstream` is what the model was
+ * when the column was set, and the column stops when `model_now` is anything else.
+ */
+export interface EmbeddingColumn {
+	id: number
+	/** The table, as Postgres names it (`public.docs`). */
+	relation: string
+	source: string
+	target: string
+	/** This project's model name. */
+	model: string
+	/** The model's own id at its provider, which every vector in the column came from. */
+	upstream: string
+	input_type: string | null
+	dimensions: number | null
+	model_column: string | null
+	/** `public.vector(1024)` */
+	vector_type: string | null
+	enabled: boolean
+	/** Rows with text and no vector yet; null when Psyche can no longer read the table. */
+	pending: number | null
+	/** Rows the model refused, set aside until their text changes. */
+	failed: number
+	embedded: number
+	last_embedded_at: string | null
+	last_error: string | null
+	last_error_at: string | null
+	/** What the model is now; null when it is gone or switched off. */
+	model_now: string | null
+}
+
+export interface EmbeddingFailure {
+	/** The row's primary key, as JSON. */
+	row_key: Record<string, unknown>
+	error: string
+	failed_at: string
+}
+
+export interface EmbedColumnInput {
+	relation: string
+	source: string
+	target: string
+	model: string
+	input_type?: string | null
+	dimensions?: number | null
+	model_column?: string | null
+	reembed?: boolean
+}
+
+function sqlLiteral(text: string): string {
+	return `'${text.replace(/'/g, "''")}'`
+}
+
+/** A table name as `regclass` reads it: each part quoted, so case and dots in a name survive. */
+export function relationLiteral(schema: string, table: string): string {
+	const ident = (part: string) => `"${part.replace(/"/g, '""')}"`
+	return sqlLiteral(`${ident(schema)}.${ident(table)}`)
+}
+
+/**
+ * The statement that sets a column up. It runs as the table's owner (Psyche cannot create the
+ * triggers itself), so the dashboard sends it through the SQL path and shows it first.
+ * `relation` is a `regclass` literal, as `relationLiteral` makes it.
+ */
+export function embedColumnSql(input: EmbedColumnInput): string {
+	const args = [
+		input.relation,
+		sqlLiteral(input.source),
+		sqlLiteral(input.target),
+		`model => ${sqlLiteral(input.model)}`,
+	]
+	if (input.input_type) {
+		args.push(`input_type => ${sqlLiteral(input.input_type)}`)
+	}
+	if (input.dimensions) {
+		args.push(`dimensions => ${Math.trunc(input.dimensions)}`)
+	}
+	if (input.model_column) {
+		args.push(`model_column => ${sqlLiteral(input.model_column)}`)
+	}
+	if (input.reembed) {
+		args.push('reembed => true')
+	}
+	return `select psyche.embed_column(\n\t${args.join(',\n\t')}\n);`
+}
+
+/** The statement that stops a column and takes back what `embed_column` granted. The vectors stay. */
+export function unembedColumnSql(relation: string, target: string): string {
+	return `select psyche.unembed_column(${relation}, ${sqlLiteral(target)});`
+}
+
 /** A Psyche's admin API, over a transport. */
 export class PsycheAdmin {
 	private readonly send: Transport
@@ -624,6 +717,23 @@ export class PsycheAdmin {
 	}
 	requests(query: RequestsQuery = {}): Promise<Requests> {
 		return this.call('GET', `admin/requests${queryString(query)}`)
+	}
+
+	/** The automatic embedding columns, with what each has left to do. */
+	embeddings(): Promise<EmbeddingColumn[]> {
+		return this.list('admin/embeddings')
+	}
+	/** Pauses or resumes one column. */
+	setEmbeddingEnabled(id: number, enabled: boolean): Promise<void> {
+		return this.call<unknown>('PATCH', `admin/embeddings/${id}`, { enabled }).then(() => undefined)
+	}
+	/** Tries the rows a column set aside again, and clears its last error. */
+	retryEmbedding(id: number): Promise<{ cleared: number }> {
+		return this.call('POST', `admin/embeddings/${id}/retry`)
+	}
+	/** The rows a column set aside, newest first (at most 100). */
+	embeddingFailures(id: number): Promise<EmbeddingFailure[]> {
+		return this.list(`admin/embeddings/${id}/failures`)
 	}
 
 	private async list<T>(path: string): Promise<T[]> {
