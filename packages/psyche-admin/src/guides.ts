@@ -334,6 +334,25 @@ export interface ModelAnswers {
 	caching?: boolean
 	enabled?: boolean
 	access?: 'everyone' | 'granted'
+	/** The place's kind: on Bedrock an embedding model is told apart by its id (`bedrockEmbeddings`). */
+	kind?: ProviderKind
+}
+
+/**
+ * The InvokeModel body a Bedrock model id embeds with, or undefined for a model that does not
+ * embed: Cohere's `cohere.embed-*` and Amazon's `amazon.titan-embed-*`, bare, behind an inference
+ * profile prefix (`us.`, `global.`) or at the end of an ARN. Psyche falls back to the same rule
+ * for a model saved without it (`Embeddings::of_upstream`).
+ */
+export function bedrockEmbeddings(upstream: string): 'titan' | 'cohere' | undefined {
+	const id = upstream.trim().toLowerCase()
+	if (/(^|[./])cohere\.embed-/.test(id)) {
+		return 'cohere'
+	}
+	if (/(^|[./])amazon\.titan-embed-/.test(id)) {
+		return 'titan'
+	}
+	return undefined
 }
 
 function optionalNumber(text: string | undefined): number | undefined {
@@ -356,7 +375,12 @@ export function modelBody(answers: ModelAnswers): { model: ModelInput } | { prob
 	if ((input === undefined) !== (output === undefined)) {
 		return { problem: "Give both the input and the output rate, or neither to take the catalogue's." }
 	}
-	const model: ModelInput = { provider: answers.provider, upstream: answers.upstream.trim() }
+	const upstream = answers.upstream.trim()
+	const model: ModelInput = { provider: answers.provider, upstream }
+	const embeddings = answers.kind === 'bedrock' ? bedrockEmbeddings(upstream) : undefined
+	if (embeddings) {
+		model.embeddings = embeddings
+	}
 	if (answers.caching !== undefined) {
 		model.prompt_caching = answers.caching
 	}

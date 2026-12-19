@@ -5,7 +5,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MODEL_SOURCES, connectBodies, modelBody, sourceMatches, suggestModelName } from './guides.ts'
+import { MODEL_SOURCES, bedrockEmbeddings, connectBodies, modelBody, sourceMatches, suggestModelName } from './guides.ts'
 
 const source = (id: string) => MODEL_SOURCES.find((s) => s.id === id)!
 
@@ -73,4 +73,20 @@ test('a fixed address is the versioned root the gateway appends operations to', 
 	for (const s of MODEL_SOURCES.filter((one) => one.baseUrl)) {
 		assert.match(s.baseUrl!, /\/v1$/, s.id)
 	}
+})
+
+test('a Bedrock embedding model is sent with its form, told by its id', () => {
+	assert.equal(bedrockEmbeddings('cohere.embed-multilingual-v3'), 'cohere')
+	assert.equal(bedrockEmbeddings('us.cohere.embed-v4:0'), 'cohere')
+	assert.equal(bedrockEmbeddings('amazon.titan-embed-text-v2:0'), 'titan')
+	assert.equal(bedrockEmbeddings('arn:aws:bedrock:us-west-2::foundation-model/amazon.titan-embed-text-v1'), 'titan')
+	assert.equal(bedrockEmbeddings('us.anthropic.claude-sonnet-4-5-20250929-v1:0'), undefined)
+	assert.equal(bedrockEmbeddings('notcohere.embed-x'), undefined)
+	assert.deepEqual(modelBody({ provider: 'b', upstream: 'cohere.embed-multilingual-v3', kind: 'bedrock' }), {
+		model: { provider: 'b', upstream: 'cohere.embed-multilingual-v3', embeddings: 'cohere' }
+	})
+	// Only Bedrock names a form; Psyche refuses one anywhere else.
+	assert.deepEqual(modelBody({ provider: 'o', upstream: 'cohere.embed-multilingual-v3', kind: 'openai' }), {
+		model: { provider: 'o', upstream: 'cohere.embed-multilingual-v3' }
+	})
 })

@@ -31,6 +31,8 @@ const PLANS: { tier: Tier; perks: string[] }[] = [
 
 /** Prices, and what each plan includes today, live on the website. */
 const PRICING_URL = 'https://snoutdata.com/pricing';
+// Plans are bought and changed on the dashboard, never on the website.
+const MANAGE_PLAN_URL = 'https://dashboard.snoutdata.com/#/plan';
 
 // Pay-as-you-go credit packs. Plus & Pro only; each opens the website checkout for that pack.
 // The dollar amounts are the customer price; what a pack grants is decided server-side, so the
@@ -472,7 +474,7 @@ export function AccountSection(props: AccountSectionProps): JSX.Element {
 			)}
 
 			<section className="account-section account-actions">
-				<button type="button" className="secondary" onClick={() => void window.sqlApi.openExternal('https://snoutdata.com')}><Icon name="link-external" /> {t('account.managePlan')}</button>
+				<button type="button" className="secondary" onClick={() => void window.sqlApi.openExternal(MANAGE_PLAN_URL)}><Icon name="link-external" /> {t('account.managePlan')}</button>
 				<button type="button" className="secondary" disabled={refreshing} onClick={() => void refresh()}><Icon name="refresh" /> {refreshing ? t('account.refreshing') : t('account.refreshPlan')}</button>
 				<span className="spacer" />
 				<button type="button" className="secondary" disabled={props.busy} onClick={props.onSignOut}><Icon name="sign-out" /> {t('account.signOut')}</button>
