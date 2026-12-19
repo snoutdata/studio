@@ -42,6 +42,8 @@ const PLATFORM_SCHEMAS = new Set([
 	// A cluster's catalog: Lepis's nodes, ranges and job log, read by the router alone.
 	'lepis',
 	'lepis_read',
+	// Routines' own tables (their page shows them).
+	'snout_routines',
 ]);
 
 /** Login roles the platform uses (`snout_gate` is `authenticator` in our own layout). The app,
