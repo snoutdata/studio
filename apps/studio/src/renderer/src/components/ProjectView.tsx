@@ -15,7 +15,7 @@ import {
 	LocalSettingsSection,
 } from './LocalProjectSections';
 import {
-	CloudBackupsSection, CloudDatabase, CloudDelete, CloudDomainsSection, CloudFunctionsSection, CloudKeys, CloudMaintenanceWindow,
+	CloudBackupsSection, CloudDatabase, CloudDelete, CloudDomainsSection, CloudFunctionsSection, CloudKeys, CloudMaintenanceWindow, CloudPhemeSection,
 	CloudService, CloudStatus, CloudUsageSection,
 } from './CloudProjectSections';
 import { PROJECT_SECTION_GROUPS, PROJECT_SECTIONS, projectKey, type ProjectSection, type ProjectTarget } from '../../../shared/projects';
@@ -266,7 +266,7 @@ function Section(props: SectionProps): JSX.Element | null {
 		case 'settings':
 			return local
 				? <><CopyProject local onCopy={props.onCopy} /><LocalSettingsSection row={local} onChanged={props.onChanged} onRemoved={props.onClosed} /></>
-				: <><CopyProject local={false} onCopy={props.onCopy} /><CloudBackupsSection projectRef={cloud!.ref} /><CloudMaintenanceWindow projectRef={cloud!.ref} region={cloud!.region} /><CloudDelete row={cloud} onDeleted={props.onClosed} /></>;
+				: <><CopyProject local={false} onCopy={props.onCopy} /><CloudBackupsSection projectRef={cloud!.ref} /><CloudMaintenanceWindow projectRef={cloud!.ref} region={cloud!.region} /><CloudPhemeSection projectRef={cloud!.ref} /><CloudDelete row={cloud} onDeleted={props.onClosed} /></>;
 		default:
 			return null;
 	}

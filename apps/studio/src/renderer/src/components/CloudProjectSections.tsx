@@ -3,7 +3,7 @@
  *  Licensed under the Apache License, Version 2.0. See LICENSE in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { useConfirm } from './ConfirmDialog';
 import { CLOUD_VOCABULARY, prefix } from '../../../shared/ownLayout';
@@ -11,7 +11,7 @@ import { formatLocale, t, useT } from '../i18n';
 import { mono } from './projectUi';
 import {
 	type CloudActionOutcome, type CloudBackups, type CloudConnectionFacts, type CloudCopyTarget, type CloudDomain,
-	type CloudFunctions, type CloudMaintenanceWindow, type CloudProjectOp, type CloudProjectOps, type CloudProjectRow,
+	type CloudFunctions, type CloudMaintenanceWindow, type CloudPheme, type CloudProjectOp, type CloudProjectOps, type CloudProjectRow,
 	type CloudServices, type CloudUsage,
 } from '../../../shared/cloudProjects';
 
@@ -953,6 +953,46 @@ export function CloudMaintenanceWindow({ projectRef, region }: { projectRef: str
 				{own && <button type="button" className="secondary" disabled={busy} onClick={() => void save(true)}><Icon name="history" /> {t('cloudProjects.maint.useDefault')}</button>}
 			</div>
 			<Status said={said} />
+		</fieldset>
+	);
+}
+
+/**
+ * Change streams (507), read only: on or off, each connector's state, and row by row by default. The
+ * dashboard changes them, so this links there. Draws nothing until the feature is open to the project.
+ */
+export function CloudPhemeSection({ projectRef }: { projectRef: string }): JSX.Element | null {
+	const t = useT();
+	// A project it is closed to hears nothing of it, so a failed read is silent too.
+	const { data } = useLoad<CloudPheme>(() => run('pheme', { ref: projectRef }, () => undefined));
+	if (!data?.open) {
+		return null;
+	}
+	const url = `https://dashboard.snoutdata.com/#/p/${projectRef}/streams`;
+	return (
+		<fieldset>
+			<legend>{t('cloudProjects.pheme.title')}</legend>
+			<div className="cloud-facts">
+				<span className="muted">{t('cloudProjects.pheme.title')}</span>
+				<span>{data.enabled ? `${t('cloudProjects.pheme.on')}. ${t('cloudProjects.pheme.keptFor', { days: data.retentionDays })}` : t('cloudProjects.pheme.off')}</span>
+				{data.connectors.map((c) => (
+					<Fragment key={c.id}>
+						<span className="muted">{c.kind} {mono(c.id)}</span>
+						<span>
+							{c.state ?? t('cloudProjects.pheme.starting')}
+							{c.delayMs !== null ? `, ${t('cloudProjects.pheme.behind', { s: Math.round(c.delayMs / 1000) })}` : ''}
+							{c.role === 'destination' ? `, ${c.maxBatch === 1 ? t('cloudProjects.pheme.rowByRow') : t('cloudProjects.pheme.batched', { n: c.maxBatch })}` : ''}
+						</span>
+					</Fragment>
+				))}
+			</div>
+			{data.enabled && data.connectors.length === 0 && <p className="field-hint">{t('cloudProjects.pheme.none')}</p>}
+			{!data.enabled && data.refusal && <p className="field-hint">{data.refusal}.</p>}
+			<p className="field-hint">{t('cloudProjects.pheme.delivery')}</p>
+			<p className="field-hint">{t('cloudProjects.pheme.manage')}</p>
+			<div className="cloud-actions">
+				<button type="button" className="secondary" onClick={() => void window.sqlApi.openExternal(url)}><Icon name="link-external" /> {t('cloudProjects.pheme.open')}</button>
+			</div>
 		</fieldset>
 	);
 }

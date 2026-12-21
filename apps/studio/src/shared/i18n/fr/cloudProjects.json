@@ -162,6 +162,20 @@
 		"useDefault": "Utiliser la valeur par défaut",
 		"window": "Fenêtre"
 	},
+	"pheme": {
+		"batched": "jusqu'à {n} par appel",
+		"behind": "{s} s de retard",
+		"delivery": "Par défaut, chaque connecteur livre ligne par ligne, une modification par appel : la destination voit les modifications dans l'ordre, dès qu'elles ont lieu. C'est la façon la plus lente pour une table très active. Pour en envoyer davantage à la fois, augmentez la taille de lot et l'attente du connecteur dans le tableau de bord.",
+		"keptFor": "Les modifications sont conservées {days} jours.",
+		"manage": "Les flux de modifications se modifient dans le tableau de bord, sur la page Flux de modifications du projet.",
+		"none": "Aucun connecteur pour l'instant.",
+		"off": "Désactivés",
+		"on": "Activés",
+		"open": "Ouvrir dans le tableau de bord",
+		"rowByRow": "ligne par ligne",
+		"starting": "démarrage",
+		"title": "Flux de modifications"
+	},
 	"status": {
 		"cold": "Ses données sont dans le bucket plutôt que sur un hôte, le prochain démarrage est donc une restauration et prend plus de temps.",
 		"lastConn": "Dernière connexion",

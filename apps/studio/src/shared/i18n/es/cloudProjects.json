@@ -162,6 +162,20 @@
 		"useDefault": "Usar la predeterminada",
 		"window": "Ventana"
 	},
+	"pheme": {
+		"batched": "hasta {n} por llamada",
+		"behind": "{s} s de retraso",
+		"delivery": "Por defecto, cada conector entrega fila por fila, un cambio por llamada, así el destino ve los cambios en orden y en cuanto ocurren. Es la forma más lenta para una tabla con mucho movimiento. Para enviar más a la vez, sube el tamaño de lote y la espera del conector en el panel.",
+		"keptFor": "Los cambios se guardan {days} días.",
+		"manage": "Los flujos de cambios se cambian en el panel, en la página Flujos de cambios del proyecto.",
+		"none": "Aún no hay conectores.",
+		"off": "Desactivados",
+		"on": "Activados",
+		"open": "Abrir en el panel",
+		"rowByRow": "fila por fila",
+		"starting": "iniciando",
+		"title": "Flujos de cambios"
+	},
 	"status": {
 		"cold": "Sus datos están en el bucket y no en un host, así que el próximo inicio es una restauración y tarda más.",
 		"lastConn": "Última conexión",

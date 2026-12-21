@@ -222,6 +222,19 @@ export interface CloudMaintenanceWindow {
 	next: { startsAt: string; endsAt: string; timezone: string } | null;
 }
 
+/**
+ * A project's change streams (`cloud-project-pheme`, 507), as far as Studio shows them: read only, the
+ * dashboard changes them. `open` false: not offered to the project, and nothing is drawn.
+ */
+export interface CloudPheme {
+	open: boolean;
+	enabled: boolean;
+	/** Why it cannot be turned on now, in the control plane's words. */
+	refusal: string | null;
+	retentionDays: number;
+	connectors: { id: string; kind: string; role: 'source' | 'destination'; maxBatch: number; state: string | null; delayMs: number | null }[];
+}
+
 /** What may go on the clipboard. Each is fetched in main and written there, never sent here. */
 export type CloudCopyTarget = 'uri' | 'password' | 'appKey' | 'serverKey';
 
@@ -244,6 +257,7 @@ export interface CloudProjectOps {
 	unsetSecret: { args: { ref: string; name: string }; result: CloudSecretRow[] };
 	domains: { args: { ref: string }; result: CloudDomain[] };
 	maintenanceWindow: { args: { ref: string }; result: CloudMaintenanceWindow };
+	pheme: { args: { ref: string }; result: CloudPheme };
 	/** The project's own hours (and timezone, else the owner's), or `reset` for the default. Owners only. */
 	setMaintenanceWindow: { args: { ref: string; startHour?: number; endHour?: number; timezone?: string | null; reset?: boolean }; result: CloudMaintenanceWindow };
 	domain: { args: { ref: string; action: 'add' | 'verify' | 'remove'; hostname: string }; result: { domain: CloudDomain | null; next: string | null } };

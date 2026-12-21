@@ -6,7 +6,7 @@
 import { t } from '../shared/i18n/core';
 import { CloudRequestError, detailFrom, type CloudApi, type CloudConnectionDetails } from './cloudApi';
 import type {
-	CloudBackups, CloudConnectionFacts, CloudCopyTarget, CloudDomain, CloudExport, CloudFunctions, CloudMaintenanceWindow,
+	CloudBackups, CloudConnectionFacts, CloudCopyTarget, CloudDomain, CloudExport, CloudFunctions, CloudMaintenanceWindow, CloudPheme,
 	CloudProjectOp, CloudProjectOps, CloudProjectOutcome, CloudRestoreWindow, CloudSecretRow, CloudServices, CloudUsage,
 } from '../shared/cloudProjects';
 import type { CloudContainerAllowance, CloudContainerLogLine, CloudContainers } from '../shared/cloudContainers';
@@ -226,6 +226,11 @@ function handlers(api: CloudApi, host: CloudProjectHost): Handlers {
 			return maintenanceWindowFrom(await api.request('cloud-project-maintenance-window', body));
 		},
 
+		// Change streams, read only: the dashboard and the CLI change them.
+		async pheme({ ref }) {
+			return phemeFrom(await api.request('cloud-project-pheme', { ref }));
+		},
+
 		// The cluster's every operation is the router's; this only carries it.
 		async shards({ ref, ...rest }) {
 			return api.request<Record<string, unknown>>('cloud-project-shards', { ref, ...rest });
@@ -267,6 +272,26 @@ function handlers(api: CloudApi, host: CloudProjectHost): Handlers {
 export function maintenanceWindowFrom(answer: unknown): CloudMaintenanceWindow {
 	const raw = (answer ?? {}) as Partial<CloudMaintenanceWindow>;
 	return { window: raw.window ?? null, next: raw.next ?? null };
+}
+
+/** What `cloud-project-pheme` answers, read defensively and flattened to what Studio shows. */
+export function phemeFrom(answer: unknown): CloudPheme {
+	type Connector = { id?: string; kind?: string; role?: string; maxBatch?: number; status?: { state?: string | null; delayMs?: number | null } | null };
+	const raw = ((answer ?? {}) as { pheme?: { open?: boolean; enabled?: boolean; refusal?: string | null; retentionDays?: number; pipelines?: { connectors?: Connector[] }[] } }).pheme ?? {};
+	return {
+		open: raw.open === true,
+		enabled: raw.enabled === true,
+		refusal: raw.refusal ?? null,
+		retentionDays: Number(raw.retentionDays ?? 7),
+		connectors: (Array.isArray(raw.pipelines) ? raw.pipelines : []).flatMap((pipeline) => (Array.isArray(pipeline.connectors) ? pipeline.connectors : [])).map((c) => ({
+			id: String(c.id ?? ''),
+			kind: String(c.kind ?? ''),
+			role: c.role === 'source' ? 'source' : 'destination',
+			maxBatch: Number(c.maxBatch ?? 1),
+			state: c.status?.state ?? null,
+			delayMs: c.status?.delayMs ?? null,
+		})),
+	};
 }
 
 /** What `cloud-project-containers` answers, read defensively: a field it did not send is a default, not a crash. */

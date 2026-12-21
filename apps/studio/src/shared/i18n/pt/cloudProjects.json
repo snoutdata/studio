@@ -162,6 +162,20 @@
 		"useDefault": "Usar o padrão",
 		"window": "Janela"
 	},
+	"pheme": {
+		"batched": "até {n} por chamada",
+		"behind": "{s} s de atraso",
+		"delivery": "Por padrão, cada conector entrega linha por linha, uma alteração por chamada, então o destino vê as alterações em ordem e assim que acontecem. É o jeito mais lento para uma tabela movimentada. Para enviar mais de uma vez, aumente o tamanho do lote e a espera do conector no painel.",
+		"keptFor": "As alterações ficam guardadas {days} dias.",
+		"manage": "Os fluxos de alterações são alterados no painel, na página Fluxos de alterações do projeto.",
+		"none": "Nenhum conector ainda.",
+		"off": "Desativados",
+		"on": "Ativados",
+		"open": "Abrir no painel",
+		"rowByRow": "linha por linha",
+		"starting": "iniciando",
+		"title": "Fluxos de alterações"
+	},
 	"status": {
 		"cold": "Os dados dele estão no bucket e não em um host, então o próximo início é uma restauração e demora mais.",
 		"lastConn": "Última conexão",

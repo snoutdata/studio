@@ -162,6 +162,20 @@
 		"useDefault": "Use the default",
 		"window": "Window"
 	},
+	"pheme": {
+		"batched": "up to {n} a call",
+		"behind": "{s} s behind",
+		"delivery": "Each connector delivers row by row by default, one change a call, so a destination sees changes in order and as soon as they happen. That is the slowest way for a busy table. To send more at once, raise the connector's batch size and wait in the dashboard.",
+		"keptFor": "Changes are kept {days} days.",
+		"manage": "Change streams are changed in the dashboard, on the project's Change streams page.",
+		"none": "No connector yet.",
+		"off": "Off",
+		"on": "On",
+		"open": "Open in the dashboard",
+		"rowByRow": "row by row",
+		"starting": "starting",
+		"title": "Change streams"
+	},
 	"status": {
 		"cold": "Its data is in the bucket rather than on a host, so the next start is a restore and takes longer.",
 		"lastConn": "Last connection",

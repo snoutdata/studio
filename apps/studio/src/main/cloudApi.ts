@@ -112,7 +112,8 @@ export type CloudProjectFunction =
 	| 'cloud-project-ai'
 	| 'cloud-project-shards'
 	| 'cloud-project-containers'
-	| 'cloud-project-maintenance-window';
+	| 'cloud-project-maintenance-window'
+	| 'cloud-project-pheme';
 
 /** How long the control plane gets before we tell the user we could not reach it. */
 export const CLOUD_TIMEOUT_MS = 15_000;
